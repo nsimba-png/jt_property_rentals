@@ -5,9 +5,7 @@ import { ChevronDown, Eye, EyeOff, Loader2, X } from 'lucide-react'
 export function Logo({ className = '' }: { className?: string }) {
   return (
     <Link to="/" className={`flex items-center gap-2 ${className}`}>
-      <svg width="34" height="24" viewBox="0 0 34 24" aria-hidden>
-        <path d="M2 24 11 0h7L9 24z" fill="#1d4ed8" /><path d="M13 24 22 0h5l-9 24z" fill="#3b6cf0" /><path d="M24 24 33 2v22z" fill="#1d4ed8" opacity=".85" />
-      </svg>
+      <img src="/logo.png" alt="JT Property Rentals" className="h-8 w-auto" />
       <span className="text-[15px] font-bold tracking-tight">JT Property <span className="text-brand">Rentals</span></span>
     </Link>
   )

@@ -8,7 +8,8 @@ import { supabase } from '../lib/supabase'
 import { trackEvent } from '../lib/analytics'
 import type { Payment, Property } from '../lib/types'
 import { ErrorBox, PageSpinner, Spinner } from '../components/ui'
-import PropertyCard from '../components/PropertyCard'
+import PostCard from '../components/PostCard'
+import { Gift } from 'lucide-react'
 
 export default function Checkout() {
   const { type = '', id = '' } = useParams()
@@ -17,11 +18,26 @@ export default function Checkout() {
   const [agree, setAgree] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const [free, setFree] = useState<number | null>(null)
+  const nav = useNavigate()
+  useEffect(() => { if (kind === 'publication') supabase.rpc('landlord_quota').then(({ data }) => { const q: any = Array.isArray(data) ? data[0] : data; setFree(q ? Math.max(0, Number(q.limit ?? 2) - Number(q.used ?? 0)) : 0) }); else setFree(0) }, [kind])
   useEffect(() => { getProperty(id).then(setP).catch(() => setP(null)) }, [id])
   if (p === undefined) return <PageSpinner />
   if (!p) return <div className="py-20 text-center text-ink-soft">Property not found.</div>
 
   const amount = kind === 'unlock' ? PRICES.unlock : PRICES.publication
+  const useFree = kind === 'publication' && (free ?? 0) > 0
+  const publishFree = async () => {
+    setBusy(true); setErr(null)
+    const { error } = await supabase.rpc('submit_free_listing', { pid: id })
+    if (error) {
+      if (String(error.message).includes('FREE_LIMIT_REACHED')) { setFree(0); setErr('You have used your 2 free posts this month. You can pay R150 instead.') }
+      else setErr(error.message)
+      setBusy(false); return
+    }
+    trackEvent('free_post', { item_category: 'publication' })
+    nav('/landlord/listings', { replace: true, state: { submitted: true } })
+  }
   const pay = async () => {
     setBusy(true); setErr(null)
     try { const r = await startCheckout(kind, id); submitToPayFast(r.action, r.fields) }
@@ -32,9 +48,9 @@ export default function Checkout() {
       <h1 className="text-2xl font-bold tracking-tight">Checkout</h1>
       <p className="mt-1 text-sm text-ink-soft">{kind === 'unlock' ? 'Unlock the landlord details for this property.' : 'Preview your listing, accept the conditions and pay to submit it for approval.'}</p>
       <div className="mt-6 grid gap-6 md:grid-cols-[260px_1fr]">
-        <PropertyCard p={p} />
+        <PostCard p={p} />
         <div className="card p-5">
-          <div className="flex items-baseline justify-between border-b border-ink-line pb-4"><p className="font-medium">{kind === 'unlock' ? 'Unlock landlord details' : `Publish listing (${PRICES.listingDays} days)`}</p><p className="text-2xl font-bold text-brand">{zar(amount)}</p></div>
+          <div className="flex items-baseline justify-between border-b border-ink-line pb-4"><p className="font-medium">{kind === 'unlock' ? 'Unlock landlord details' : `Publish listing (${PRICES.listingDays} days)`}</p><p className="text-2xl font-bold text-brand">{useFree ? 'Free' : zar(amount)}</p></div>
           <ul className="mt-4 space-y-2 text-sm text-slate-700">
             {(kind === 'unlock'
               ? ['Exact address, phone number and WhatsApp', 'Permanent access, even if the ad expires', 'One-time payment, no subscription', 'Connection fee: does not guarantee the property']
@@ -44,7 +60,10 @@ export default function Checkout() {
           <label className="mt-5 flex items-start gap-2 text-sm text-ink-soft"><input type="checkbox" className="mt-0.5" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
             <span>I accept the <Link to="/legal/terms" target="_blank" className="text-brand">Terms</Link> and <Link to="/legal/refunds" target="_blank" className="text-brand">refund conditions</Link>{kind === 'publication' && ', and I consent to my contact details being shown to students who pay to unlock them'}.</span></label>
           <div className="mt-4"><ErrorBox message={err} /></div>
-          <button onClick={pay} disabled={!agree || busy} className="btn-primary mt-4 w-full">{busy ? <Spinner /> : <><Lock size={16} />Pay {zar(amount)} securely</>}</button>
+          {useFree && <p className="mt-4 flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800"><Gift size={16} />{free} free post{free === 1 ? '' : 's'} left this month — no payment needed.</p>}
+          {useFree
+            ? <button onClick={publishFree} disabled={!agree || busy} className="btn-primary mt-4 w-full">{busy ? <Spinner /> : <><Gift size={16} />Publish for free</>}</button>
+            : <button onClick={pay} disabled={!agree || busy || free === null} className="btn-primary mt-4 w-full">{busy ? <Spinner /> : <><Lock size={16} />Pay {zar(amount)} securely</>}</button>}
           <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-ink-soft"><ShieldCheck size={14} />Secure payment by PayFast. Card details never touch our servers.</p>
         </div>
       </div>

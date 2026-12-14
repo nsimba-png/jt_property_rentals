@@ -7,8 +7,10 @@ interface Ctx {
   session: Session | null
   profile: Profile | null
   loading: boolean
-  favorites: Set<string>
-  toggleFavorite: (propertyId: string) => Promise<boolean>
+  favorites: Set<string>   // saved posts
+  likedIds: Set<string>    // liked posts
+  toggleFavorite: (propertyId: string) => Promise<boolean | null>
+  toggleLike: (propertyId: string) => Promise<boolean | null>
   refreshProfile: () => Promise<void>
   signOut: () => Promise<void>
 }
@@ -22,16 +24,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [favorites, setFavorites] = useState<Set<string>>(new Set())
+  const [likedIds, setLiked] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)
 
   const loadProfile = useCallback(async (uid: string | undefined) => {
-    if (!uid) { setProfile(null); setFavorites(new Set()); return }
+    if (!uid) { setProfile(null); setFavorites(new Set()); setLiked(new Set()); return }
     const { data } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle()
     setProfile((data as Profile) ?? null)
-    if (data?.role === 'student') {
-      const { data: fav } = await supabase.from('favorites').select('property_id')
-      setFavorites(new Set((fav ?? []).map((f: any) => f.property_id)))
-    }
+    const [fav, lk] = await Promise.all([supabase.from('favorites').select('property_id'), supabase.from('property_likes').select('property_id')])
+    setFavorites(new Set((fav.data ?? []).map((f: any) => f.property_id)))
+    setLiked(new Set((lk.data ?? []).map((f: any) => f.property_id)))
   }, [])
 
   useEffect(() => {
@@ -47,19 +49,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe()
   }, [loadProfile])
 
-  const toggleFavorite = async (propertyId: string) => {
-    if (!session || profile?.role !== 'student') return false
-    const has = favorites.has(propertyId)
-    const next = new Set(favorites)
-    if (has) { next.delete(propertyId); await supabase.from('favorites').delete().eq('property_id', propertyId) }
-    else { next.add(propertyId); await supabase.from('favorites').insert({ student_id: session.user.id, property_id: propertyId }) }
-    setFavorites(next)
-    return true
+  // returns the new state (true = now on), or null when it failed
+  const toggle = async (table: 'favorites' | 'property_likes', set: Set<string>, setSet: (s: Set<string>) => void, propertyId: string) => {
+    if (!session) return null
+    const has = set.has(propertyId)
+    const next = new Set(set)
+    if (has) next.delete(propertyId); else next.add(propertyId)
+    setSet(next)
+    const key = table === 'favorites' ? 'student_id' : 'user_id'
+    const { error } = has
+      ? await supabase.from(table).delete().eq('property_id', propertyId)
+      : await supabase.from(table).insert({ [key]: session.user.id, property_id: propertyId })
+    if (error) { setSet(set); return null }
+    return !has
   }
 
   return (
     <AuthCtx.Provider value={{
-      session, profile, loading, favorites, toggleFavorite,
+      session, profile, loading, favorites, likedIds,
+      toggleFavorite: (id) => toggle('favorites', favorites, setFavorites, id),
+      toggleLike: (id) => toggle('property_likes', likedIds, setLiked, id),
       refreshProfile: () => loadProfile(session?.user.id),
       signOut: async () => { await supabase.auth.signOut(); setProfile(null) },
     }}>

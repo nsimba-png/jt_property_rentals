@@ -14,14 +14,15 @@ export function PropertyImage({ src, alt, className = '' }: { src?: string; alt:
 }
 
 export default function PropertyCard({ p, layout = 'grid' }: { p: Property; layout?: 'grid' | 'list' }) {
-  const { profile, favorites, toggleFavorite } = useAuth()
+  const { profile, likedIds, toggleLike } = useAuth()
+  const [n, setN] = useState(p.likes)
   const nav = useNavigate()
-  const liked = favorites.has(p.id)
+  const liked = likedIds.has(p.id)
   const onHeart = async (e: React.MouseEvent) => {
     e.preventDefault(); e.stopPropagation()
     if (!profile) return nav('/login', { state: { from: `/property/${p.id}` } })
-    if (profile.role !== 'student') return
-    await toggleFavorite(p.id)
+    const r = await toggleLike(p.id)
+    if (r !== null) setN((x) => Math.max(0, x + (r ? 1 : -1)))
   }
   const available = !p.available_from || new Date(p.available_from) <= new Date()
   const list = layout === 'list'
@@ -31,7 +32,7 @@ export default function PropertyCard({ p, layout = 'grid' }: { p: Property; layo
         <PropertyImage src={p.property_images?.[0]?.url} alt={p.title} className="h-full w-full transition duration-300 group-hover:scale-105" />
         <span className="absolute bottom-2 left-2 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-semibold shadow-sm">{zar(p.monthly_rent)}<span className="font-normal text-ink-soft"> /mo</span></span>
         <button onClick={onHeart} aria-label="Like" className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-white/95 px-2 py-1 text-xs font-medium shadow-sm">
-          <Heart size={14} className={liked ? 'fill-red-500 text-red-500' : 'text-slate-500'} />{p.likes}
+          <Heart size={14} className={liked ? 'fill-red-500 text-red-500' : 'text-slate-500'} />{n}
         </button>
         {!available && <span className="absolute left-2 top-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-700">Soon</span>}
       </div>

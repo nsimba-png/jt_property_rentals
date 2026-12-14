@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Menu, X, LogOut, LayoutDashboard } from 'lucide-react'
+import { Menu, X, LogOut, LayoutDashboard, Home, Search, PlusCircle, Bookmark, User } from 'lucide-react'
 import { Logo } from './ui'
 import NotificationBell from './NotificationBell'
 import { useAuth, homeFor } from '../lib/auth'
@@ -77,14 +77,31 @@ export function Footer() {
   )
 }
 
+export function MobileNav() {
+  const { profile } = useAuth()
+  const post = profile?.role === 'landlord' ? '/landlord/listings/new' : '/register?role=landlord'
+  const items: [string, string, React.ReactNode][] = [
+    ['/', 'Home', <Home size={20} />], ['/browse', 'Search', <Search size={20} />], [post, 'Post', <PlusCircle size={26} />],
+    [profile ? '/student/favorites' : '/login', 'Saved', <Bookmark size={20} />], [profile ? homeFor(profile.role) : '/login', profile ? 'Account' : 'Login', <User size={20} />],
+  ]
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-ink-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+      {items.map(([to, label, icon], i) => (
+        <NavLink key={label} to={to} end={to === '/'} className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium ${i === 2 ? 'text-brand' : isActive ? 'text-brand' : 'text-slate-500'}`}>{icon}{label}</NavLink>
+      ))}
+    </nav>
+  )
+}
+
 export function PublicLayout() {
   const { pathname } = useLocation()
   void pathname
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
-      <main className="flex-1"><Outlet /></main>
+      <main className="flex-1 pb-16 md:pb-0"><Outlet /></main>
       <Footer />
+      <MobileNav />
     </div>
   )
 }

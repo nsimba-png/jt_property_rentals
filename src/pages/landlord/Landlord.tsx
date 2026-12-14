@@ -11,6 +11,7 @@ import { PropertyImage } from '../../components/PropertyCard'
 import { PaymentsTable } from '../shared/PaymentsTable'
 
 export function LandlordDashboard() {
+  const quota = useAsync(async () => (await supabase.rpc('landlord_quota')).data as { limit: number; used: number })
   const stats = useAsync(async () => (await supabase.rpc('landlord_stats')).data as Record<string, number>)
   const props = useAsync(async () => {
     const { data } = await supabase.from('properties').select(PROPERTY_SELECT).order('created_at', { ascending: false }).limit(4)
@@ -30,6 +31,7 @@ export function LandlordDashboard() {
         <StatCard label="Expired" value={s?.expired ?? '–'} icon={<TimerOff size={17} />} tone="pink" />
         <StatCard label="Likes" value={s?.likes ?? '–'} icon={<Heart size={17} />} tone="pink" />
         <StatCard label="Views" value={s?.views ?? '–'} icon={<Eye size={17} />} />
+        <StatCard label="Free posts left" value={quota.data ? Math.max(0, quota.data.limit - quota.data.used) + ' / ' + quota.data.limit : '–'} icon={<ListChecks size={17} />} tone="green" hint="Resets monthly, then R150" />
         <StatCard label="Contact unlocks" value={s?.unlocks ?? '–'} icon={<KeyRound size={17} />} tone="green" hint="Students who paid R50" />
         <Link to="/landlord/listings/new" className="card flex flex-col items-center justify-center gap-2 border-dashed p-4 text-brand hover:bg-brand-50"><Plus /><span className="text-sm font-semibold">New listing</span></Link>
       </div>
@@ -74,8 +76,8 @@ export function MyListings() {
               {p.status === 'rejected' && p.reject_reason && <p className="mt-1 text-xs text-red-600">Reason: {p.reject_reason}</p>}
             </div>
             <div className="flex flex-wrap gap-2">
-              {['draft', 'rejected'].includes(p.status) && <button className="btn-primary !py-1.5 !text-xs" onClick={() => nav(`/checkout/publication/${p.id}`)}>Preview & pay R150</button>}
-              {p.status === 'expired' && <button className="btn-primary !py-1.5 !text-xs" onClick={() => nav(`/checkout/publication/${p.id}`)}>Renew R150</button>}
+              {['draft', 'rejected'].includes(p.status) && <button className="btn-primary !py-1.5 !text-xs" onClick={() => nav(`/checkout/publication/${p.id}`)}>Preview & publish</button>}
+              {p.status === 'expired' && <button className="btn-primary !py-1.5 !text-xs" onClick={() => nav(`/checkout/publication/${p.id}`)}>Renew</button>}
               {p.status === 'active' && <Link to={`/property/${p.id}`} className="btn-outline !py-1.5 !text-xs">View</Link>}
               {['draft', 'rejected', 'active', 'pending'].includes(p.status) && <Link to={`/landlord/listings/${p.id}/edit`} className="btn-outline !py-1.5 !text-xs">Edit</Link>}
               {p.status === 'active' && <button className="btn-outline !py-1.5 !text-xs" onClick={() => deactivate(p)}>Deactivate</button>}

@@ -1,24 +1,28 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { BedDouble, Bath, Calendar, Eye, Flag, Heart, Lock, MapPin, MessageCircle, Phone, Share2, Sofa, Unlock, Home as HomeIcon } from 'lucide-react'
+import { BedDouble, Bath, Bookmark, Calendar, Eye, Flag, ThumbsUp, Lock, MapPin, MessageCircle, Phone, Share2, Sofa, Unlock, Home as HomeIcon } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { supabase } from '../lib/supabase'
-import { getProperty } from '../lib/api'
+import { getProperty, shareOnce, viewOnce } from '../lib/api'
 import { PRICES } from '../lib/config'
 import { dateShort, waLink, zar } from '../lib/format'
 import type { PrivateInfo, Property } from '../lib/types'
 import { ErrorBox, Modal, PageSpinner, StatusPill } from '../components/ui'
-import { PropertyImage } from '../components/PropertyCard'
+import Collage, { Lightbox } from '../components/Collage'
+import Comments from '../components/Comments'
+import { useToast } from '../components/Toast'
 
 const REASONS = ['Fake or misleading listing', 'Property not available', 'Landlord asked for money outside the platform', 'Wrong price or photos', 'Other']
 
 export default function PropertyDetails() {
   const { id } = useParams()
   const nav = useNavigate()
-  const { profile, favorites, toggleFavorite } = useAuth()
+  const { profile, favorites, toggleFavorite, likedIds, toggleLike } = useAuth()
+  const toast = useToast()
+  const [delta, setDelta] = useState(0)
   const [p, setP] = useState<Property | null | undefined>(undefined)
   const [priv, setPriv] = useState<PrivateInfo | null>(null)
-  const [img, setImg] = useState(0)
+  const [lb, setLb] = useState<number | null>(null)
   const [report, setReport] = useState(false)
   const [reason, setReason] = useState(REASONS[0])
   const [details, setDetails] = useState('')
@@ -28,7 +32,7 @@ export default function PropertyDetails() {
   useEffect(() => {
     if (!id) return
     getProperty(id).then(setP).catch((e) => { setErr(e.message); setP(null) })
-    supabase.rpc('increment_views', { pid: id }).then(() => {})
+    viewOnce(id)
   }, [id])
   useEffect(() => {
     if (!id || !profile) { setPriv(null); return }
@@ -39,14 +43,15 @@ export default function PropertyDetails() {
   if (!p) return <div className="mx-auto max-w-md px-4 py-20 text-center"><h2 className="text-xl font-semibold">Property not found</h2><p className="mt-2 text-ink-soft">{err ?? 'It may have expired or been removed.'}</p><Link to="/browse" className="btn-primary mt-5">Browse properties</Link></div>
 
   const images = p.property_images ?? []
-  const liked = favorites.has(p.id)
+  const liked = likedIds.has(p.id)
+  const saved = favorites.has(p.id)
   const isStudent = profile?.role === 'student'
   const unlocked = !!priv && (isStudent || profile?.role === 'landlord' || profile?.role === 'admin')
   const owner = !!profile && p.landlord_id === profile.id
 
   const share = async () => {
     const url = window.location.href
-    try { if (navigator.share) await navigator.share({ title: p.title, url }); else { await navigator.clipboard.writeText(url); setMsg('Link copied') } } catch { /* cancelled */ }
+    try { if (navigator.share) await navigator.share({ title: p.title, url }); else { await navigator.clipboard.writeText(url); toast('Link copied') } shareOnce(p.id) } catch { /* cancelled */ }
   }
   const sendReport = async () => {
     if (!profile) return nav('/login', { state: { from: `/property/${p.id}` } })
@@ -61,12 +66,8 @@ export default function PropertyDetails() {
       <ErrorBox message={err} />
       <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
         <div>
-          <div className="overflow-hidden rounded-2xl"><PropertyImage src={images[img]?.url} alt={p.title} className="aspect-[16/10] w-full" /></div>
-          {images.length > 1 && (
-            <div className="mt-3 flex gap-2 overflow-x-auto pb-1">{images.map((im, i) => (
-              <button key={i} onClick={() => setImg(i)} className={`h-16 w-24 shrink-0 overflow-hidden rounded-lg border-2 ${i === img ? 'border-brand' : 'border-transparent'}`}><PropertyImage src={im.url} alt="" className="h-full w-full" /></button>
-            ))}</div>
-          )}
+          <div className="overflow-hidden rounded-2xl"><Collage images={images} title={p.title} onOpen={setLb} /></div>
+          {lb !== null && <Lightbox images={images} index={lb} onClose={() => setLb(null)} />}
           <div className="mt-6 flex flex-wrap items-start justify-between gap-3">
             <div>
               <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{p.title}</h1>
@@ -75,7 +76,8 @@ export default function PropertyDetails() {
             <p className="text-2xl font-bold text-brand">{zar(p.monthly_rent)}<span className="text-sm font-normal text-ink-soft"> / month</span></p>
           </div>
           <div className="mt-5 flex flex-wrap gap-2">
-            <button onClick={async () => { if (!profile) return nav('/login', { state: { from: `/property/${p.id}` } }); await toggleFavorite(p.id) }} className="btn-outline !py-2"><Heart size={16} className={liked ? 'fill-red-500 text-red-500' : ''} />{liked ? 'Saved' : 'Save'} · {p.likes}</button>
+            <button onClick={async () => { if (!profile) return nav('/login', { state: { from: `/property/${p.id}` } }); const r = await toggleLike(p.id); if (r !== null) setDelta((d) => d + (r ? 1 : -1)) }} className={`btn-outline !py-2 ${liked ? '!border-brand !text-brand' : ''}`}><ThumbsUp size={16} className={liked ? 'fill-brand' : ''} />Like · {Math.max(0, p.likes + delta)}</button>
+            <button onClick={async () => { if (!profile) return nav('/login', { state: { from: `/property/${p.id}` } }); const r = await toggleFavorite(p.id); if (r !== null) toast(r ? 'Saved' : 'Removed from saved') }} className={`btn-outline !py-2 ${saved ? '!border-brand !text-brand' : ''}`}><Bookmark size={16} className={saved ? 'fill-brand' : ''} />{saved ? 'Saved' : 'Save'}</button>
             <button onClick={share} className="btn-outline !py-2"><Share2 size={16} />Share</button>
             {!owner && <button onClick={() => (profile ? setReport(true) : nav('/login', { state: { from: `/property/${p.id}` } }))} className="btn-outline !py-2"><Flag size={16} />Report</button>}
           </div>
@@ -93,6 +95,8 @@ export default function PropertyDetails() {
           </div>
           <h2 className="mt-8 text-lg font-semibold">About this place</h2>
           <p className="mt-2 whitespace-pre-line leading-relaxed text-slate-700">{p.description || 'No description provided.'}</p>
+          <h2 className="mt-8 text-lg font-semibold">Comments</h2>
+          <div className="card mt-3 overflow-hidden"><Comments propertyId={p.id} /></div>
         </div>
 
         <aside className="lg:sticky lg:top-24 lg:self-start">

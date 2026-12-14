@@ -7,8 +7,11 @@ import { CITIES, PROPERTY_TYPES, UNIVERSITIES } from '../../lib/config'
 import { PROPERTY_SELECT, sortImages } from '../../lib/api'
 import type { Property, PropertyImage } from '../../lib/types'
 import { ErrorBox, Field, PageSpinner, Spinner } from '../../components/ui'
+import Collage from '../../components/Collage'
+import { compressImage } from '../../lib/image'
+import { Gift } from 'lucide-react'
 
-const MAX_IMAGES = 10
+const MAX_IMAGES = 4
 type Img = PropertyImage & { file?: File; preview?: string }
 
 export default function ListingForm() {
@@ -25,6 +28,8 @@ export default function ListingForm() {
     title: '', property_type: 'Single room', monthly_rent: '', city: '', suburb: '', university: '', bedrooms: '1', bathrooms: '1',
     furnished: false, available_from: '', description: '', exact_address: '', phone: profile?.phone ?? '', whatsapp: profile?.whatsapp ?? '',
   })
+  const [quota, setQuota] = useState<{ used: number; free: number; remaining: number } | null>(null)
+  useEffect(() => { supabase.rpc('landlord_quota').then(({ data }) => { const q: any = Array.isArray(data) ? data[0] : data; if (q) { const lim = Number(q.limit ?? 2), used = Number(q.used ?? 0); setQuota({ used, free: lim, remaining: Math.max(0, lim - used) }) } }) }, [])
   const set = (k: keyof typeof f, v: string | boolean) => setF((s) => ({ ...s, [k]: v }))
 
   useEffect(() => {
@@ -46,10 +51,10 @@ export default function ListingForm() {
     const next: Img[] = []
     for (const file of Array.from(files)) {
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { setErr('Only JPG, PNG or WebP photos are allowed.'); continue }
-      if (file.size > 5 * 1024 * 1024) { setErr(`${file.name} is larger than 5 MB.`); continue }
+      if (file.size > 25 * 1024 * 1024) { setErr(`${file.name} is too large.`); continue }
       next.push({ url: '', position: 0, file, preview: URL.createObjectURL(file) })
     }
-    setImages((cur) => [...cur, ...next].slice(0, MAX_IMAGES))
+    setImages((cur) => { if (cur.length + next.length > MAX_IMAGES) setErr('A post holds up to 4 photos — they are shown as one collage.'); return [...cur, ...next].slice(0, MAX_IMAGES) })
   }
   const removeImg = (i: number) => { const im = images[i]; if (im.storage_path || im.id) setRemoved((r) => [...r, im]); setImages(images.filter((_, j) => j !== i)) }
 
@@ -80,9 +85,9 @@ export default function ListingForm() {
       for (let i = 0; i < images.length; i++) {
         const im = images[i]
         if (im.file) {
-          const ext = im.file.name.split('.').pop()?.toLowerCase() || 'jpg'
-          const path = `${profile.id}/${pid}/${crypto.randomUUID()}.${ext}`
-          const { error: ue } = await supabase.storage.from('property-images').upload(path, im.file, { contentType: im.file.type }); if (ue) throw ue
+          const blob = await compressImage(im.file, 1600, 0.88)
+          const path = `${profile.id}/${pid}/${crypto.randomUUID()}.jpg`
+          const { error: ue } = await supabase.storage.from('property-images').upload(path, blob, { contentType: 'image/jpeg' }); if (ue) throw ue
           const url = supabase.storage.from('property-images').getPublicUrl(path).data.publicUrl
           const { error: ie } = await supabase.from('property_images').insert({ property_id: pid, url, storage_path: path, position: i }); if (ie) throw ie
         } else if (im.id) await supabase.from('property_images').update({ position: i }).eq('id', im.id)
@@ -95,6 +100,12 @@ export default function ListingForm() {
   return (
     <form onSubmit={submit} className="mx-auto max-w-3xl space-y-6">
       <ErrorBox message={err} />
+      {!editing && quota && (
+        <div className={`flex items-center gap-3 rounded-xl p-4 text-sm ${quota.remaining > 0 ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>
+          <Gift size={20} className="shrink-0" />
+          {quota.remaining > 0 ? <span><b>{quota.remaining} of {quota.free} free posts left this month.</b> This one will cost nothing.</span> : <span><b>You used your {quota.free} free posts this month.</b> This post costs R150 (free posts reset on the 1st).</span>}
+        </div>
+      )}
       <section className="card space-y-4 p-5">
         <h2 className="font-semibold">Property details <span className="text-xs font-normal text-ink-soft">(public)</span></h2>
         <Field label="Property title"><input required className="input" placeholder="e.g. Furnished room near campus" value={f.title} onChange={(e) => set('title', e.target.value)} /></Field>
@@ -122,7 +133,7 @@ export default function ListingForm() {
       </section>
 
       <section className="card p-5">
-        <h2 className="font-semibold">Photos <span className="text-xs font-normal text-ink-soft">({images.length}/{MAX_IMAGES}, JPG/PNG/WebP, max 5 MB each)</span></h2>
+        <h2 className="font-semibold">Photos <span className="text-xs font-normal text-ink-soft">({images.length}/{MAX_IMAGES} · up to 4 photos make one collage · optimised automatically)</span></h2>
         <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-5">
           {images.map((im, i) => (
             <div key={i} className="group relative aspect-square overflow-hidden rounded-lg border border-ink-line">
@@ -134,6 +145,7 @@ export default function ListingForm() {
             <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-ink-line text-ink-soft hover:border-brand hover:text-brand"><ImagePlus size={22} /><span className="text-xs">Add photos</span>
               <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} /></label>)}
         </div>
+        {images.length > 1 && <div className="mt-4"><p className="mb-1.5 text-xs font-medium text-ink-soft">Preview of your post</p><div className="overflow-hidden rounded-xl border border-ink-line"><Collage title="Preview" images={images.map((im, i) => ({ id: String(i), property_id: '', url: im.preview ?? im.url, position: i })) as any} /></div></div>}
       </section>
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">

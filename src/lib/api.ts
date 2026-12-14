@@ -14,7 +14,7 @@ export function sortImages(p: Property): Property {
   return { ...p, property_images: [...(p.property_images ?? [])].sort((a, b) => a.position - b.position) }
 }
 
-export async function searchProperties(f: Filters, opts: { limit?: number; order?: 'recent' | 'popular' } = {}) {
+export async function searchProperties(f: Filters, opts: { limit?: number; offset?: number; order?: 'recent' | 'popular' } = {}) {
   let q = supabase.from('properties').select(PROPERTY_SELECT, { count: 'exact' }).eq('status', 'active').gt('expires_at', new Date().toISOString())
   const loc = cleanFilter(f.location ?? '')
   if (loc) q = q.or(`city.ilike.%${loc}%,suburb.ilike.%${loc}%`)
@@ -28,7 +28,7 @@ export async function searchProperties(f: Filters, opts: { limit?: number; order
   if (f.furnished === 'no') q = q.eq('furnished', false)
   if (f.availableNow) q = q.or(`available_from.is.null,available_from.lte.${new Date().toISOString().slice(0, 10)}`)
   q = opts.order === 'popular' ? q.order('likes', { ascending: false }).order('views', { ascending: false }) : q.order('published_at', { ascending: false })
-  if (opts.limit) q = q.limit(opts.limit)
+  if (opts.limit) q = opts.offset ? q.range(opts.offset, opts.offset + opts.limit - 1) : q.limit(opts.limit)
   const { data, error, count } = await q
   if (error) throw error
   return { items: ((data ?? []) as Property[]).map(sortImages), count: count ?? 0 }
@@ -77,3 +77,7 @@ export function paramsToFilters(p: URLSearchParams): Filters {
     furnished: (p.get('furnished') as Filters['furnished']) ?? '', availableNow: p.get('availableNow') === 'true',
   }
 }
+
+const once = (key: string) => { try { if (sessionStorage.getItem(key)) return false; sessionStorage.setItem(key, '1') } catch { /* ignore */ } return true }
+export function viewOnce(id: string) { if (!once('jt_v_' + id)) return false; supabase.rpc('increment_views', { pid: id }).then(() => {}); return true }
+export function shareOnce(id: string) { if (!once('jt_s_' + id)) return false; supabase.rpc('increment_shares', { pid: id }).then(() => {}); return true }
