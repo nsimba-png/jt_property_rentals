@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronDown, Loader2, X } from 'lucide-react'
+import { ChevronDown, Eye, EyeOff, Loader2, X } from 'lucide-react'
 
 export function Logo({ className = '' }: { className?: string }) {
   return (
@@ -100,3 +100,16 @@ export const Field = ({ label, children, hint }: { label: string; children: Reac
 
 export const ErrorBox = ({ message }: { message: string | null }) =>
   message ? <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{message}</div> : null
+
+export function PasswordInput(props: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+  const [show, setShow] = useState(false)
+  return (
+    <div className="relative">
+      <input {...props} type={show ? 'text' : 'password'} className={`input !pr-11 ${props.className ?? ''}`} />
+      <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'} title={show ? 'Hide password' : 'Show password'}
+        className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-2 text-slate-400 hover:text-slate-700">
+        {show ? <EyeOff size={18} /> : <Eye size={18} />}
+      </button>
+    </div>
+  )
+}

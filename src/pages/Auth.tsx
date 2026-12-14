@@ -4,7 +4,7 @@ import { Building2, GraduationCap } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { homeFor, useAuth } from '../lib/auth'
 import { CITIES, UNIVERSITIES } from '../lib/config'
-import { ErrorBox, Field, Logo, Spinner } from '../components/ui'
+import { ErrorBox, Field, Logo, PasswordInput, Spinner } from '../components/ui'
 import type { Role } from '../lib/types'
 
 function Shell({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
@@ -42,7 +42,7 @@ export function Login() {
       <form onSubmit={submit} className="space-y-4">
         <ErrorBox message={err} />
         <Field label="Email"><input type="email" required autoComplete="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-        <Field label="Password"><input type="password" required autoComplete="current-password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+        <Field label="Password"><PasswordInput required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
         <div className="text-right"><Link to="/forgot-password" className="text-sm font-medium text-brand">Forgot password?</Link></div>
         <button className="btn-primary w-full" disabled={busy}>{busy ? <Spinner /> : 'Login'}</button>
       </form>
@@ -68,10 +68,17 @@ export function Register() {
     if (!terms) return setErr('Please accept the Terms and Privacy Policy.')
     setBusy(true)
     const { password, email, ...meta } = f
-    const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { ...meta, role } } })
+    const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { ...meta, role }, emailRedirectTo: window.location.origin } })
+    if (error) { setBusy(false); return setErr(error.message) }
+    let session = data.session
+    if (!session) {
+      // accounts are active immediately: sign in right away if the project did not return a session
+      const r = await supabase.auth.signInWithPassword({ email, password })
+      session = r.data.session
+    }
     setBusy(false)
-    if (error) return setErr(error.message)
-    if (!data.session) setCheckEmail(true); else nav(role === 'landlord' ? '/landlord' : '/student', { replace: true })
+    if (session) nav(role === 'landlord' ? '/landlord' : '/student', { replace: true })
+    else setCheckEmail(true)
   }
 
   if (checkEmail) return <Shell title="Check your email" subtitle="We sent you a confirmation link."><p className="text-sm text-ink-soft">Open the link in the email to activate your account, then <Link to="/login" className="font-medium text-brand">log in</Link>.</p></Shell>
@@ -98,7 +105,7 @@ export function Register() {
             </div>
           </>
         )}
-        <Field label="Password" hint="At least 8 characters."><input type="password" required minLength={8} autoComplete="new-password" className="input" value={f.password} onChange={set('password')} /></Field>
+        <Field label="Password" hint="At least 8 characters."><PasswordInput required minLength={8} autoComplete="new-password" value={f.password} onChange={set('password')} /></Field>
         <label className="flex items-start gap-2 text-sm text-ink-soft"><input type="checkbox" className="mt-0.5" checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span>I accept the <Link to="/legal/terms" className="text-brand" target="_blank">Terms</Link> and <Link to="/legal/privacy" className="text-brand" target="_blank">Privacy Policy</Link>.</span></label>
         <button className="btn-primary w-full" disabled={busy}>{busy ? <Spinner /> : 'Register'}</button>
       </form>
@@ -141,7 +148,7 @@ export function ResetPassword() {
   return (
     <Shell title="Choose a new password" subtitle="Open this page from the link in your email.">
       <form onSubmit={submit} className="space-y-4"><ErrorBox message={err} />
-        <Field label="New password"><input type="password" required minLength={8} className="input" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+        <Field label="New password"><PasswordInput required minLength={8} autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
         <button className="btn-primary w-full">Update password</button></form>
     </Shell>
   )

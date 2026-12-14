@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Eye, FileClock, Heart, KeyRound, ListChecks, Plus, TimerOff, Home, CheckCircle2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
-import { useAuth } from '../../lib/auth'
 import { useAsync } from '../../lib/useAsync'
 import { PROPERTY_SELECT, sortImages } from '../../lib/api'
 import type { Payment, Property } from '../../lib/types'
@@ -12,7 +11,6 @@ import { PropertyImage } from '../../components/PropertyCard'
 import { PaymentsTable } from '../shared/PaymentsTable'
 
 export function LandlordDashboard() {
-  const { profile } = useAuth()
   const stats = useAsync(async () => (await supabase.rpc('landlord_stats')).data as Record<string, number>)
   const props = useAsync(async () => {
     const { data } = await supabase.from('properties').select(PROPERTY_SELECT).order('created_at', { ascending: false }).limit(4)
@@ -25,7 +23,6 @@ export function LandlordDashboard() {
   const s = stats.data
   return (
     <div className="space-y-6">
-      {profile?.status === 'pending_verification' && <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Your landlord account is waiting to be verified by an administrator. You can already prepare listings.</div>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total listings" value={s?.total ?? '–'} icon={<ListChecks size={17} />} />
         <StatCard label="Active" value={s?.active ?? '–'} icon={<CheckCircle2 size={17} />} tone="green" />
