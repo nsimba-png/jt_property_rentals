@@ -13,6 +13,7 @@ import ListingForm from './pages/landlord/ListingForm'
 import { Favorites, StudentDashboard, StudentPayments, Unlocked } from './pages/student/Student'
 import { AdminDashboard, AdminSettings, ManagePayments, ManageProperties, ManageReports, ManageUsers } from './pages/admin/Admin'
 import { isConfigured } from './lib/supabase'
+import Analytics from './components/Analytics'
 
 const ic = (I: any) => <I size={17} />
 const landlordNav: NavItem[] = [
@@ -38,6 +39,7 @@ const adminNav: NavItem[] = [
 export default function App() {
   return (
     <>
+      <Analytics />
       {!isConfigured && <div className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-900">Supabase is not configured. Copy .env.example to .env and set your project URL and key.</div>}
       <Routes>
         <Route element={<PublicLayout />}>

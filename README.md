@@ -36,6 +36,9 @@ npm run dev
 **Render:** New → Blueprint (uses `render.yaml`), set the two `VITE_` variables.
 Then add your site URL in Supabase → Authentication → URL Configuration (Site URL + Redirect URLs) and set the `SITE_URL` secret.
 
+## Google Analytics
+Set `VITE_GA_MEASUREMENT_ID` (e.g. `G-XXXXXXXXXX`) in Vercel → Settings → Environment Variables, then redeploy. Analytics only loads after the visitor accepts the cookie banner; page views follow route changes and a `purchase` event is sent after a confirmed payment.
+
 ## Security model
 - Exact address / phone / WhatsApp live in `property_private`; RLS returns them only to the owner, admins, or a student with a verified `property_unlocks` row.
 - Payments and unlocks are written only by the server (service role) after the PayFast ITN is signature-checked, confirmed with PayFast, and the amount matches. Returning to a success page unlocks nothing.

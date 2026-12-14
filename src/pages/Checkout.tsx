@@ -5,6 +5,7 @@ import { getProperty, startCheckout, submitToPayFast } from '../lib/api'
 import { PRICES } from '../lib/config'
 import { zar } from '../lib/format'
 import { supabase } from '../lib/supabase'
+import { trackEvent } from '../lib/analytics'
 import type { Payment, Property } from '../lib/types'
 import { ErrorBox, PageSpinner, Spinner } from '../components/ui'
 import PropertyCard from '../components/PropertyCard'
@@ -74,6 +75,9 @@ export function PaymentReturn() {
   }, [pid])
 
   const status = pay?.status
+  useEffect(() => {
+    if (status === 'paid' && pay) trackEvent('purchase', { transaction_id: pay.id, value: Number(pay.amount), currency: 'ZAR', item_category: pay.type })
+  }, [status])
   return (
     <div className="mx-auto max-w-md px-4 py-20 text-center">
       {status === 'paid' ? <CheckCircle2 className="mx-auto text-emerald-600" size={56} /> : status === 'failed' || cancelled ? <XCircle className="mx-auto text-red-500" size={56} /> : <Clock className="mx-auto text-amber-500" size={56} />}

@@ -12,6 +12,7 @@ const LEGAL: Record<string, { title: string; body: string[] }> = {
   privacy: { title: 'Privacy Policy (POPIA)', body: [
     'We process personal information (name, email, phone, WhatsApp, city) to run the marketplace, process payments and prevent fraud, in line with the Protection of Personal Information Act (POPIA).',
     'A landlord consents to the disclosure of the exact address, phone and WhatsApp number of a listing to students who pay the unlock fee. Card and bank details are handled by our payment provider and are never stored by us.',
+    'With your consent we use Google Analytics to measure anonymous site usage. You can decline the cookie banner and the site works the same.',
     'You may ask to access, correct or delete your information by contacting ' + SUPPORT_EMAIL + '.',
     'This is template text and must be reviewed by a legal professional before launch.',
   ] },
