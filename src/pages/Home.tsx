@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { BadgeCheck, Camera, Home as HomeIcon, Image as ImageIcon, KeyRound, Loader2, MapPin, PlusCircle, Search, Share2, ShieldCheck } from 'lucide-react'
 import FilterBar from '../components/FilterBar'
+import Seo from '../components/Seo'
 import PostCard from '../components/PostCard'
 import { Empty } from '../components/ui'
 import { useToast } from '../components/Toast'
@@ -48,6 +49,7 @@ export default function Home() {
 
   return (
     <div className="bg-ink-bg">
+      <Seo title="Student Accommodation in South Africa" path="/" description="Find student rooms, flats and houses near campus across all 9 provinces of South Africa. Browse for free, prices in Rand, and unlock landlord contact details for R50." />
       <div className="bg-white shadow-sm">
         <div className="mx-auto max-w-5xl">
           <div className="relative h-44 overflow-hidden bg-brand-50 sm:h-72 sm:rounded-b-2xl">

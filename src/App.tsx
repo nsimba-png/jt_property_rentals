@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { Building2, CreditCard, Flag, Heart, KeyRound, LayoutDashboard, ListChecks, Settings, Users } from 'lucide-react'
 import { DashboardLayout, PublicLayout, type NavItem } from './components/Layout'
+import { PrivateSeo } from './components/Seo'
 import ProtectedRoute from './components/ProtectedRoute'
 import Home from './pages/Home'
 import Browse from './pages/Browse'
@@ -40,6 +41,7 @@ export default function App() {
   return (
     <>
       <Analytics />
+      <PrivateSeo />
       {!isConfigured && <div className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-900">Supabase is not configured. Copy .env.example to .env and set your project URL and key.</div>}
       <Routes>
         <Route element={<PublicLayout />}>
@@ -86,8 +88,8 @@ export default function App() {
             <Route path="admin/settings" element={<AdminSettings />} />
           </Route>
         </Route>
-        <Route path="*" element={<Navigate to="/404" replace />} />
-        <Route path="404" element={<PublicLayout />}><Route index element={<NotFound />} /></Route>
+        <Route path="*" element={<PublicLayout />}><Route path="*" element={<NotFound />} /></Route>
+        
       </Routes>
     </>
   )

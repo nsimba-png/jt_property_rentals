@@ -8,6 +8,8 @@ import { PRICES } from '../lib/config'
 import { dateShort, waLink, zar } from '../lib/format'
 import type { PrivateInfo, Property } from '../lib/types'
 import { ErrorBox, Modal, PageSpinner, StatusPill } from '../components/ui'
+import Seo from '../components/Seo'
+import { provinceOf } from '../lib/provinces'
 import Collage, { Lightbox } from '../components/Collage'
 import Comments from '../components/Comments'
 import { useToast } from '../components/Toast'
@@ -40,7 +42,7 @@ export default function PropertyDetails() {
   }, [id, profile?.id])
 
   if (p === undefined) return <PageSpinner />
-  if (!p) return <div className="mx-auto max-w-md px-4 py-20 text-center"><h2 className="text-xl font-semibold">Property not found</h2><p className="mt-2 text-ink-soft">{err ?? 'It may have expired or been removed.'}</p><Link to="/browse" className="btn-primary mt-5">Browse properties</Link></div>
+  if (!p) return <div className="mx-auto max-w-md px-4 py-20 text-center"><Seo noindex title="Property not found" description="This listing is no longer available." /><h2 className="text-xl font-semibold">Property not found</h2><p className="mt-2 text-ink-soft">{err ?? 'It may have expired or been removed.'}</p><Link to="/browse" className="btn-primary mt-5">Browse properties</Link></div>
 
   const images = p.property_images ?? []
   const liked = likedIds.has(p.id)
@@ -59,8 +61,12 @@ export default function PropertyDetails() {
     if (error) setErr(error.message); else { setMsg('Thank you. Our team will review this listing.'); setReport(false) }
   }
 
+  const prov = provinceOf(p.city)
+  const place = [p.suburb, p.city, prov].filter(Boolean).join(', ')
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <Seo type="article" noindex={p.status !== 'active'} title={`${p.title} – ${p.suburb}, ${p.city}`} path={`/property/${p.id}`} image={images[0]?.url}
+        description={`${p.property_type} to rent in ${place} for R${p.monthly_rent.toLocaleString('en-ZA')}/month. ${p.bedrooms} bed, ${p.bathrooms} bath${p.furnished ? ', furnished' : ''}${p.university ? ', near ' + p.university : ''}. ${p.description.replace(/\s+/g, ' ').slice(0, 110)}`.slice(0, 300)} />
       <div className="mb-4 text-sm text-ink-soft"><Link to="/browse" className="hover:text-brand">← Back to results</Link></div>
       {msg && <div className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{msg}</div>}
       <ErrorBox message={err} />

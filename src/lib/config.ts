@@ -12,3 +12,4 @@ export const UNIVERSITIES = [
 ]
 export const SITE_NAME = 'JT Property Rentals'
 export const SUPPORT_EMAIL = 'support@jtpropertyrentals.co.za'
+export const SITE_URL = ((import.meta.env.VITE_SITE_URL as string | undefined) || 'https://jt-property-rentals.vercel.app').replace(/\/$/, '')

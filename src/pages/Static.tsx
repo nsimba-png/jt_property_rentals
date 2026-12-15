@@ -1,3 +1,4 @@
+import Seo from '../components/Seo'
 import { Link, useParams } from 'react-router-dom'
 import { CheckCircle2 } from 'lucide-react'
 import { PRICES, SUPPORT_EMAIL } from '../lib/config'
@@ -26,9 +27,10 @@ const LEGAL: Record<string, { title: string; body: string[] }> = {
 export function Legal() {
   const { slug = '' } = useParams()
   const page = LEGAL[slug]
-  if (!page) return <div className="mx-auto max-w-2xl px-4 py-16 text-center">Page not found.</div>
+  if (!page) return <div className="mx-auto max-w-2xl px-4 py-16 text-center"><Seo noindex title="Page not found" description="This page does not exist." />Page not found.</div>
   return (
     <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
+      <Seo title={page.title} path={`/legal/${slug}`} description={`${page.title} for JT Property Rentals, the student accommodation marketplace in South Africa.`} />
       <h1 className="text-3xl font-bold tracking-tight">{page.title}</h1>
       <div className="mt-6 space-y-4 leading-relaxed text-slate-700">{page.body.map((b, i) => <p key={i}>{b}</p>)}</div>
     </div>
@@ -38,6 +40,7 @@ export function Legal() {
 export function ForLandlords() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
+      <Seo title="Advertise your student property" path="/for-landlords" description="List your room, flat or house for students in South Africa. 2 free posts every month, then R150 per post for 30 days." />
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Reach students looking for a place</h1>
       <p className="mt-3 max-w-2xl text-ink-soft">Publish your room, flat or house for a flat fee. Students search for free, and pay only when they want your contact details.</p>
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
@@ -54,6 +57,7 @@ export function ForLandlords() {
 export function HowItWorks() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
+      <Seo title="How it works" path="/how-it-works" description="Browse student accommodation for free, pay R50 once per property to unlock the address and phone number, and contact the landlord on WhatsApp." />
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">How it works</h1>
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
         <div className="card p-6"><h2 className="font-semibold">For students</h2><ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-slate-700"><li>Browse and filter properties for free.</li><li>Save favourites and share listings.</li><li>Unlock the address, phone and WhatsApp for R{PRICES.unlock}.</li><li>Contact the landlord and arrange a viewing.</li></ol></div>
@@ -65,5 +69,5 @@ export function HowItWorks() {
 }
 
 export const NotFound = () => (
-  <div className="mx-auto max-w-md px-4 py-24 text-center"><p className="text-6xl font-bold text-brand">404</p><p className="mt-2 text-ink-soft">This page does not exist.</p><Link to="/" className="btn-primary mt-6">Go home</Link></div>
+  <div className="mx-auto max-w-md px-4 py-24 text-center"><Seo noindex title="Page not found" description="This page does not exist." /><p className="text-6xl font-bold text-brand">404</p><p className="mt-2 text-ink-soft">This page does not exist.</p><Link to="/" className="btn-primary mt-6">Go home</Link></div>
 )
